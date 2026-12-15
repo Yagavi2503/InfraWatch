@@ -61,3 +61,12 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(self.client.get(asset).status_code, 200)
         response = self.client.get("/api/window?source=demo&metric=disk").json()
         self.assertEqual(list(response["series"]), ["disk"])
+
+    def test_memory_view_scopes_plot_incidents_and_export(self):
+        query = "?source=demo&metric=memory"
+        view = self.client.get("/api/window" + query).json()
+        self.assertEqual(set(view["series"]), {"memory"})
+        self.assertEqual([e["metric"] for e in view["incidents"]], ["memory"])
+        reply = self.client.get("/api/export.csv" + query)
+        self.assertEqual(reply.text.splitlines()[0], "ts,memory")
+        self.assertEqual(len(reply.text.splitlines()), 302)

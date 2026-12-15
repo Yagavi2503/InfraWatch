@@ -79,20 +79,22 @@ def create_app(path=None, *, collect_live=True):
                     last=rows[-1]["ts"] if rows else None,
                     stale=not rows or end - rows[-1]["ts"] > telemetry.MAX_GAP,
                     trigger=telemetry.TRIGGER, recover=telemetry.RECOVER,
-                    summary=summarize(rows), start=end - minutes * 60,
+                    summary=({metric: summarize(rows)[metric]} if metric and rows else summarize(rows)), start=end - minutes * 60,
                     series={key: timeline(rows, key, minutes * 60)
                             for key in ([metric] if metric else telemetry.METRICS)},
-                    incidents=events)
+                    incidents=[e for e in events if not metric or e["metric"] == metric])
 
     @api.get("/api/export.csv")
-    def export(source: Literal["live", "demo"] = "live",
+    def export(metric: Literal["cpu", "memory", "disk", "network"] | None = None,
+               source: Literal["live", "demo"] = "live",
                elapsed: int = Query(900, ge=0, le=900),
                minutes: int = Query(15, ge=1, le=1440)):
         end, rows, _ = read(source, minutes, elapsed)
 
         def stream():
             buffer = io.StringIO()
-            writer = csv.DictWriter(buffer, fieldnames=["ts", *telemetry.METRICS])
+            fields = ["ts", metric] if metric else ["ts", *telemetry.METRICS]
+            writer = csv.DictWriter(buffer, fieldnames=fields, extrasaction="ignore")
             writer.writeheader()
             for i, row in enumerate(rows, 1):
                 writer.writerow(row)
