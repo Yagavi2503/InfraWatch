@@ -41,6 +41,15 @@
       <a href="https://github.com/Yagavi2503/InfraWatch#quick-start" target="_blank" rel="noopener noreferrer">Set up live monitoring on your Mac ↗</a>
     </div>
   </aside>
+  <section hidden id="setup" class="origin">
+    <h2 id="setupTitle">Monitor your Mac</h2>
+    <p>Download and unzip <a href="./InfraWatch.zip" download>InfraWatch.zip ↓</a>. With Python 3.11+ installed, open Terminal in the extracted folder and run <code>bash start.sh</code>. The first run installs dependencies.</p>
+    <p>Once the server starts, <a id="localLink" href="http://127.0.0.1:8765/" rel="noreferrer">open your live dashboard ↗</a>. Stop with Ctrl+C. Readings stay on that computer.</p>
+    <hr>
+    <h3>Does this tab feel sluggish?</h3>
+    <p>Keep this tab visible for five seconds. We measure how late a browser timer runs. A long delay can indicate a busy tab. This check cannot measure system CPU or RAM.</p>
+    <button id="probe">Run 5-second check</button> <span id="result" role="status"></span>
+  </section>
   <section id="home">
     <div class="hero">
       <svg id="wave" viewBox="0 0 780 340" aria-hidden="true" preserveAspectRatio="none"></svg>

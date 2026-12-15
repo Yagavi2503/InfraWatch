@@ -133,3 +133,4 @@ summary {cursor:pointer}
   #why {max-width:100%;text-align:left}
   .origin {padding:14px}
 }
+#setup p{line-height:1.65} #setup a,#setup code{color:#54e6cc} #setup hr{opacity:.15;margin:1.25rem 0} #setup[hidden]{display:none}

@@ -10,7 +10,7 @@
 
 | View | Source |
 |---|---|
-| Hosted website | A fixed 15-minute simulation. No system readings from your laptop or the web host. |
+| Hosted website | A real five-second browser timer check and a local installer. Only Replay simulates an outage. |
 | Live collector | The machine running `python server.py`. If you run it on your Mac, the charts describe that Mac. |
 | Demo or Replay inside the local app | Synthetic data. The separate background collector still runs until you stop the server. |
 
@@ -39,6 +39,12 @@ On a live host, repeat the task with fewer tabs and compare the result. The char
 
 ## Quick start
 
+On a Mac with Python 3.11+, download InfraWatch.zip from the hosted page, unzip it and run `bash start.sh` in the extracted folder. Open http://127.0.0.1:8765/#memory and compare readings before and after closing unused tabs. Stop with Ctrl+C.
+
+The hosted check measures the largest extra wait between 50 ms timer ticks in one foreground tab. Switching tabs cancels it. It cannot identify a process or diagnose system load.
+
+### Manual installation
+
 Use Python 3.11 or 3.12 on Linux or macOS. From the repository root run
 
 ```sh
@@ -52,7 +58,7 @@ The label is optional. Use a different nickname for each installation. Open the 
 
 ## Deploy the interactive replay
 
-After installing the dependencies above, run `python build_demo.py`. Open `dist/index.html` or upload the contents of dist to static hosting. Keep index.html, styles.css, dashboard.js and trace.js together. This build bundles 301 synthetic samples and their incident history. It runs entirely in the browser without exposing host readings. Use **Play 15×**, **Jump to end** or the timeline slider. Exported timestamps use a synthetic clock starting at noon UTC.
+After installing the dependencies above, run `python build_demo.py`. Open `dist/index.html` or upload the contents of dist to static hosting. Keep index.html, styles.css, dashboard.js trace.js and InfraWatch.zip together. This build bundles 301 synthetic samples and their incident history. It runs entirely in the browser without exposing host readings. Use **Play 15×**, **Jump to end** or the timeline slider. Exported timestamps use a synthetic clock starting at noon UTC.
 
 The live collector still requires the local Python server. Keep that endpoint private.
 

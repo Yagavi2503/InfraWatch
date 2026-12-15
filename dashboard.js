@@ -78,7 +78,7 @@ let route, metric, data, pending, playback, exportUrl;
 let pinned = null;
 let elapsed = 900;
 let paused = false;
-let source = hosted || new URLSearchParams(location.search).get('source') === 'demo' ? 'demo' : 'live';
+let source = !hosted && new URLSearchParams(location.search).get('source') === 'demo' ? 'demo' : 'live';
 const demo = () => source === 'demo' || route === 'replay';
 
 let collector = null;
@@ -87,6 +87,13 @@ function describeSource() {
   const liveInfo = collector?.enabled
     ? label + ' samples system totals every ' + collector.interval_seconds + ' seconds, even with this tab closed.'
     : 'The collector is unavailable or has not been verified.';
+  if (hosted && !demo()) {
+    $('originTitle').textContent='Device monitoring · Setup required';
+    $('originNote').textContent='Run the collector on the computer you want to check. Only Replay uses practice readings.';
+    $('sourceInfo').textContent='The site can time this tab directly. System counters require the local app.';
+    $('note').textContent='Device data stays local';
+    return;
+  }
   $('originTitle').textContent = demo() ? 'Simulation · No real device' :
     (collector?.enabled ? 'Source · ' + label : 'Live source unverified');
   $('originNote').textContent = hosted
@@ -218,7 +225,7 @@ function cancel() {
 }
 
 async function refresh() {
-  if (route==='home') return;
+  if (route==='home' || (hosted && !demo())) return;
   const minutes=Number($('minutes').value);
   if (hosted) {
     if (!Array.isArray(window.replayTrace)) {
@@ -293,12 +300,20 @@ function navigate() {
   pinned=paused?at:null;
   elapsed=900;
   $('mode').hidden=!hosted && !replay;
-  $('mode').textContent='Demo data';
+  $('mode').textContent=replay?'Demo data':'Setup';
   $('source').hidden=hosted || replay;
   $('source').value=source;
   describeSource();
   $('home').hidden=!home;
-  $('detail').hidden=home;
+  const setup=hosted && !replay;
+  $('setup').hidden=!setup;
+  $('detail').hidden=home || setup;
+  if (setup) {
+    const title=home?'dashboard':tools[route].title;
+    $('setupTitle').textContent=home?'Monitor your Mac':'Set up live monitoring · '+title;
+    $('localLink').href='http://127.0.0.1:8765/#'+route;
+    $('localLink').textContent='open live '+title+' ↗';
+  }
   for (const link of document.querySelectorAll('nav a')) {
     if (link.hash==='#'+route) link.setAttribute('aria-current','page');
     else link.removeAttribute('aria-current');
@@ -306,7 +321,7 @@ function navigate() {
   window.scrollTo(0,0);
   $('main').focus({preventScroll:true});
   document.title='InfraWatch · '+(home?'Home':tools[route].title);
-  if (home) { document.documentElement.style.removeProperty('--accent'); return; }
+  if (home || setup) { document.documentElement.style.removeProperty('--accent'); return; }
   const tool=tools[route];
   document.documentElement.style.setProperty('--accent',tool.color);
   $('title').textContent=tool.title+(metrics.includes(route)?' monitor':'');
@@ -369,6 +384,25 @@ for (const [seconds,key,label] of [[231,'memory','Memory opens'],[330,'memory','
   };
   $('simulation').append(button);
 }
+$('probe').onclick=()=>{
+  $('probe').disabled=true;
+  $('result').textContent='Measuring…';
+  let last=performance.now(), start=last, worst=0;
+  function finish(message) {
+    clearInterval(timer);
+    document.removeEventListener('visibilitychange', interrupted);
+    $('result').textContent=message;
+    $('probe').disabled=false;
+  }
+  const interrupted=()=>finish('Visibility changed. Please retry.');
+  const timer=setInterval(()=>{
+    const now=performance.now();
+    worst=Math.max(worst,now-last-50);
+    last=now;
+    if (now-start>=5000) finish('Longest delay beyond 50 ms · '+worst.toFixed(1)+' ms');
+  },50);
+  document.addEventListener('visibilitychange',interrupted);
+};
 window.addEventListener('hashchange',navigate);
 window.addEventListener('resize',chart);
 renderHome();
