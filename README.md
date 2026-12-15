@@ -1,12 +1,29 @@
 # InfraWatch
 
-**Which resource stayed under pressure, and when did it recover?** InfraWatch keeps a rolling day of host telemetry in SQLite and turns sustained CPU, memory and disk readings into incidents. A built-in replay demonstrates the difference between a brief spike and a persistent problem.
+**What’s slowing you down?** Start with a symptom, inspect one resource and check whether the problem lasted. InfraWatch collects local host readings every three seconds and keeps a rolling day of history in SQLite.
 
 [Quick start](#quick-start) · [Replay guide](#replay-guide) · [Architecture](#architecture) · [API](#api) · [Verification](#verification)
 
-![A synthetic trace shows a resolved memory incident, an isolated CPU spike and an open CPU incident](docs/replay.svg)
+![InfraWatch homepage with six ways to investigate a slowdown](docs/home.jpg)
 
-*Generated from the same deterministic fixture as the replay. All times below are elapsed times in the simulation.*
+## Pick a problem
+
+| What happened? | Open | What to check |
+|---|---|---|
+| My laptop slows down whenever I build code. | CPU | Did the load stay high throughout the build or spike just once? |
+| Tabs reload while I switch between my editor and a video call. | Memory | Compare RAM use during the call and after closing an unused app. |
+| An update failed while unpacking. | Disk | Check root drive usage. Confirm free space against the installer’s requirements. |
+| A call freezes when cloud backup starts. | Network | Compare traffic before and during the backup. Throughput alone cannot diagnose latency. |
+| My computer feels fine again. What changed? | Incident history | Inspect the start, duration, peak and recovery state. |
+| Would a single 99% CPU spike trigger an alert? | Outage replay | Jump to 08:15 and compare with 13:48. |
+
+## Example investigation
+
+Imagine tabs keep reloading during an online meeting. Open **Memory**. In the simulation, memory peaks at 96% and recovers after 1 minute 45 seconds. Select **Inspect** to locate the first high reading. Export the memory CSV to check the timeline against your notes.
+
+On a live host, repeat the task with fewer tabs and compare the result. The chart tells you when memory was under pressure. Use the operating system’s process monitor to investigate which application was involved.
+
+![Memory-only view with a resolved period of high usage](docs/memory.jpg)
 
 ## Quick start
 
@@ -19,17 +36,17 @@ python -m pip install -r requirements.txt
 python server.py
 ```
 
-Open the [live dashboard](http://127.0.0.1:8765/) or [outage replay](http://127.0.0.1:8765/?source=demo). The collector continues when the tab closes. Stop the process with Ctrl+C.
+Open the [live dashboard](http://127.0.0.1:8765/) or [outage replay](http://127.0.0.1:8765/?source=demo#replay). The collector continues when the tab closes. Stop the process with Ctrl+C.
 
 ## Deploy the interactive replay
 
-After installing the dependencies above, run `python build_demo.py`. Open `dist/index.html` or upload the contents of dist to static hosting. Keep index.html, styles.css and dashboard.js together. This build bundles 301 synthetic samples and their incident history. It runs entirely in the browser without exposing host readings. Use **Play 15×**, **Jump to end** or the timeline slider. Exported timestamps use a synthetic clock starting at noon UTC.
+After installing the dependencies above, run `python build_demo.py`. Open `dist/index.html` or upload the contents of dist to static hosting. Keep index.html, styles.css, dashboard.js and trace.js together. This build bundles 301 synthetic samples and their incident history. It runs entirely in the browser without exposing host readings. Use **Play 15×**, **Jump to end** or the timeline slider. Exported timestamps use a synthetic clock starting at noon UTC.
 
 The live collector still requires the local Python server. Keep that endpoint private.
 
 ## Replay guide
 
-Choose **Demo outage**, leave the window at 15 minutes and press **Play 15×**. A full pass takes about one minute. Drag the upper slider to jump directly to a moment. Use the lower slider to inspect the plotted readings, or select an incident to pin the chart near its start.
+Open **Replay**, leave the window at 15 minutes and press **Play 15×**. A full pass takes about one minute. Drag the upper slider to jump directly to a moment. Use the lower slider to inspect the plotted readings, or select an incident to pin the chart near its start.
 
 | Elapsed | Observation | Decision |
 |---|---|---|
@@ -41,6 +58,8 @@ Choose **Demo outage**, leave the window at 15 minutes and press **Play 15×**. 
 | 15:00 | CPU remains elevated | Leave the incident open |
 
 **Investigation exercise.** Select Network near the end. Throughput rises before the CPU episode. The temporal overlap suggests a lead to investigate. The trace alone cannot establish causation. Download the raw CSV to compare the two signals.
+
+![Synthetic CPU spike and sustained memory and CPU events](docs/replay.svg)
 
 ## Architecture
 
@@ -74,11 +93,11 @@ flowchart TD
 | Request | Result |
 |---|---|
 | `GET /metrics` | Latest four measurements, or HTTP 503 if stale |
-| `GET /api/window?minutes=60&metric=cpu` | CPU plot, full metric summaries and incidents overlapping the hour |
+| `GET /api/window?minutes=60&metric=cpu` | CPU plot, CPU summary and CPU incidents overlapping the hour |
 | `GET /api/window?source=demo&elapsed=231` | Replay at first memory incident confirmation |
 | `GET /api/export.csv?source=demo&minutes=15` | Raw samples ordered by Unix timestamp in seconds |
 
-Window size is 1–1440 minutes. Replay elapsed time is 0–900 seconds. Network values are KiB/s. Other readings are percentages. CSV exports are evaluated at request time, so a paused live display can differ from a fresh export.
+Add `metric=memory` to a CSV request to return timestamps and memory alone. Window size is 1–1440 minutes. Replay elapsed time is 0–900 seconds. Network values are KiB/s. Other readings are percentages. CSV exports are evaluated at request time, so a paused live display can differ from a fresh export.
 
 ## Verification
 
