@@ -1,0 +1,28 @@
+name: Verify InfraWatch
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        python: ['3.11', '3.12']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m unittest -v
+      - run: python demo_chart.py && git diff --exit-code docs/replay.svg
+      - if: matrix.python == '3.12'
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+          python server.py &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          curl --retry 8 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8765/
+          python browser_check.py

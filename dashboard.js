@@ -105,7 +105,7 @@ function draw() {
       `<path d="${path}" fill="none" stroke="#008475" stroke-width="1.8"/>`;
   }
   $('title').textContent = metrics[metric] + (metric === 'network' ? ' · KiB/s' : ' usage');
-  $('sampleCount').textContent = count.toLocaleString() + ' readings';
+  $('sampleCount').textContent = count.toLocaleString() + (count === 1 ? ' reading' : ' readings');
   $('stats').textContent = 'Peak ' + format(summary[metric]?.peak, metric) +
     (metric === 'network' ? ' · Inbound + outbound' : ' · Dashed line at ' + snapshot.trigger + '%');
   plot();
