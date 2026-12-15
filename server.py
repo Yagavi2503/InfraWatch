@@ -4,6 +4,7 @@ import csv
 import io
 import logging
 import os
+import platform
 import tempfile
 import time
 from contextlib import asynccontextmanager, suppress
@@ -68,6 +69,17 @@ def create_app(path=None, *, collect_live=True):
         store = app_state.demo if source == "demo" else app_state.live
         points, events = store.window(end, minutes * 60)
         return end, points, events
+
+    @api.get("/api/collector")
+    def collector():
+        """Identify the collector without revealing a hostname or hardware ID."""
+        system = platform.system()
+        return {
+            "label": os.getenv("INFRAWATCH_LABEL", "").strip()[:60] or "Local collector",
+            "system": "macOS" if system == "Darwin" else system,
+            "interval_seconds": telemetry.INTERVAL,
+            "enabled": collect_live,
+        }
 
     @api.get("/api/window")
     def window(source: Literal["live", "demo"] = "live",

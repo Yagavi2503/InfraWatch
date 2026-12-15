@@ -1,7 +1,7 @@
 'use strict';
 
 const $ = id => document.getElementById(id);
-const hosted = Array.isArray(window.replayTrace);
+const hosted = document.documentElement.dataset.build === 'demo';
 const metrics = ['cpu', 'memory', 'disk', 'network'];
 const tools = {
   cpu: {
@@ -80,6 +80,36 @@ let elapsed = 900;
 let paused = false;
 let source = hosted || new URLSearchParams(location.search).get('source') === 'demo' ? 'demo' : 'live';
 const demo = () => source === 'demo' || route === 'replay';
+
+let collector = null;
+function describeSource() {
+  const label = collector ? collector.label + ' · ' + collector.system : 'Local collector';
+  const liveInfo = collector?.enabled
+    ? label + ' samples system totals every ' + collector.interval_seconds + ' seconds, even with this tab closed.'
+    : 'The collector is unavailable or has not been verified.';
+  $('originTitle').textContent = demo() ? 'Simulation · No real device' :
+    (collector?.enabled ? 'Source · ' + label : 'Live source unverified');
+  $('originNote').textContent = hosted
+    ? 'These are sample numbers. This website does not read your laptop’s performance.'
+    : demo() ? 'These readings are simulated. ' + liveInfo
+    : 'Readings come from the computer running the Python server. ' + liveInfo;
+  $('sourceInfo').textContent = hosted
+    ? 'This demo replays 301 generated readings. Everyone sees the same scenario. To view your MacBook, start the local collector on it using the guide below.'
+    : 'Opening this page does not select a device. The Python server uses psutil to read its own operating system. Switching views only changes what you see. ' +
+      (demo() ? 'Return to Home and select Live collector for real readings.' : 'Replay always shows generated data.');
+  $('note').textContent = hosted ? 'Simulation only · No device readings' :
+    (demo() ? 'Demo view · Local collector separate' : 'Local measurements · Stored in SQLite');
+}
+$('why').onclick = () => {
+  $('explanation').hidden = !$('explanation').hidden;
+  $('why').setAttribute('aria-expanded', String(!$('explanation').hidden));
+};
+if (!hosted) {
+  fetch('/api/collector', {cache:'no-store'})
+    .then(response => response.ok ? response.json() : null)
+    .then(info => { collector = info; describeSource(); })
+    .catch(() => describeSource());
+}
 
 function replayWindow(minutes) {
   const trace = window.replayTrace;
@@ -190,7 +220,15 @@ function cancel() {
 async function refresh() {
   if (route==='home') return;
   const minutes=Number($('minutes').value);
-  if (hosted) { data=replayWindow(minutes); draw(); return; }
+  if (hosted) {
+    if (!Array.isArray(window.replayTrace)) {
+      $('status').textContent='Simulation unavailable. Reload the page to retry.';
+      return;
+    }
+    data=replayWindow(minutes);
+    draw();
+    return;
+  }
   const request=new AbortController();
   pending?.abort();
   pending=request;
@@ -258,7 +296,7 @@ function navigate() {
   $('mode').textContent='Demo data';
   $('source').hidden=hosted || replay;
   $('source').value=source;
-  $('note').textContent=demo()?'Synthetic readings · No device access':'Local host · Samples every 3 seconds';
+  describeSource();
   $('home').hidden=!home;
   $('detail').hidden=home;
   for (const link of document.querySelectorAll('nav a')) {
@@ -288,6 +326,7 @@ function navigate() {
   $('position').textContent='15:00 / 15:00';
   $('status').textContent='Loading readings…';
   $('download').removeAttribute('href');
+  $('numbers').replaceChildren();
   for (const id of ['numbers','chart','events','eventTitle','count','chartTitle','legend']) $(id).replaceChildren();
   $('inspect').hidden=true;
   $('eventPanel').hidden=true;

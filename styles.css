@@ -109,3 +109,27 @@ summary {cursor:pointer}
   #simulation label {width:100%}
 }
 @media(prefers-reduced-motion:reduce){.tool{transition:none}.tool:hover{transform:none}}
+
+.origin {
+  margin-top:22px;
+  padding:17px 22px;
+  background:#101d32;
+  border:1px solid #2d4261;
+  border-left:4px solid var(--accent);
+  border-radius:14px;
+  overflow-wrap:anywhere;
+}
+.sourceLine {display:flex;align-items:center;justify-content:space-between;gap:16px}
+.sourceLine strong {color:var(--accent)}
+.sourceLine p {margin-top:4px}
+#why {flex-shrink:0;font-size:.9rem}
+#explanation {margin-top:16px;border-top:1px solid var(--edge);padding-top:14px}
+#explanation p {margin-bottom:14px;color:#c7d6ec;max-width:86ch}
+#explanation h2 {font-size:1.08rem}
+#explanation li {margin:5px 0}
+#explanation a {color:var(--accent);font-weight:600}
+@media(max-width:840px) {
+  .sourceLine {flex-direction:column;align-items:flex-start}
+  #why {max-width:100%;text-align:left}
+  .origin {padding:14px}
+}

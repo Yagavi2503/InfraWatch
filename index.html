@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-build="local">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -17,10 +17,30 @@
       InfraWatch
     </a>
     <nav aria-label="Main"><a href="#home">Home</a><a href="#incidents">Incidents</a><a href="#replay">Replay</a></nav>
-    <div class="mode"><i></i><span id="mode"></span><select aria-label="Source" id="source" hidden><option value="live">Live host</option><option value="demo">Demo data</option></select></div>
+    <div class="mode"><i></i><span id="mode"></span><select aria-label="Source" id="source" hidden><option value="live">Live collector</option><option value="demo">Demo data</option></select></div>
   </div>
 </header>
 <main class="wrap" id="main" tabindex="-1">
+  <aside class="origin" aria-label="Reading source">
+    <div class="sourceLine">
+      <div><strong id="originTitle">Checking the data source…</strong>
+        <p id="originNote" aria-live="polite"></p></div>
+      <button id="why" aria-expanded="false" aria-controls="explanation">Where do these numbers come from?</button>
+    </div>
+    <div id="explanation" hidden>
+      <p id="sourceInfo"></p>
+      <h2>What the local collector measures</h2>
+      <ul>
+        <li><b>CPU</b> — how busy the processor is across all applications.</li>
+        <li><b>Memory</b> — the operating system’s estimate of RAM in use.</li>
+        <li><b>Disk</b> — space used on the root volume, not disk speed or file contents.</li>
+        <li><b>Network</b> — total bytes sent and received per second across interfaces, not the contents of messages.</li>
+      </ul>
+      <p>For example, if tabs reload during a call, run InfraWatch on that computer and open Memory. Compare the readings before and after closing an unused app. High memory use alone cannot tell you which app caused it.</p>
+      <p>Local readings, timestamps and incident history stay in a SQLite file on the collector computer. The sampler skips file contents, app names, passwords and browsing history. Stop the server with Ctrl+C to stop collection.</p>
+      <a href="https://github.com/Yagavi2503/InfraWatch#quick-start" target="_blank" rel="noopener noreferrer">Set up live monitoring on your Mac ↗</a>
+    </div>
+  </aside>
   <section id="home">
     <div class="hero">
       <svg id="wave" viewBox="0 0 780 340" aria-hidden="true" preserveAspectRatio="none"></svg>

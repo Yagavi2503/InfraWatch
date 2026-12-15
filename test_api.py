@@ -70,3 +70,17 @@ class ApiTests(unittest.TestCase):
         reply = self.client.get("/api/export.csv" + query)
         self.assertEqual(reply.text.splitlines()[0], "ts,memory")
         self.assertEqual(len(reply.text.splitlines()), 302)
+
+    def test_collector_metadata_excludes_host_identifiers(self):
+        from unittest.mock import patch
+        with patch.dict("os.environ", INFRAWATCH_LABEL=" My laptop "), patch("platform.system", return_value="Darwin"):
+            response = self.client.get("/api/collector")
+            self.assertEqual(response.json(), dict(label="My laptop", system="macOS",
+                                                   interval_seconds=3, enabled=False))
+
+    def test_portable_demo_is_marked_before_trace_loads(self):
+        from build_demo import build
+        with tempfile.TemporaryDirectory() as tmp:
+            build(Path(tmp))
+            self.assertIn('data-build="demo"', (Path(tmp) / "index.html").read_text())
+            self.assertIn('data-build="local"', self.client.get("/").text)

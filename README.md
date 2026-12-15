@@ -6,6 +6,18 @@
 
 ![InfraWatch homepage with six ways to investigate a slowdown](docs/home.jpg)
 
+## Which device am I seeing?
+
+| View | Source |
+|---|---|
+| Hosted website | A fixed 15-minute simulation. No system readings from your laptop or the web host. |
+| Live collector | The machine running `python server.py`. If you run it on your Mac, the charts describe that Mac. |
+| Demo or Replay inside the local app | Synthetic data. The separate background collector still runs until you stop the server. |
+
+The collector reads aggregate OS counters through psutil. It samples CPU activity and combined network bytes over about 250 ms every three seconds, and reads RAM and root volume usage. Disk percentage measures occupied space. It cannot identify a large file. Network totals do not reveal message contents. InfraWatch does not inventory apps, documents, browser history or passwords.
+
+The source panel shows the collector operating system and a label you can set. No hostname, serial number or device ID is required. A label is descriptive and does not pair a browser to a device.
+
 ## Pick a problem
 
 | What happened? | Open | What to check |
@@ -33,10 +45,10 @@ Use Python 3.11 or 3.12 on Linux or macOS. From the repository root run
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-python server.py
+INFRAWATCH_LABEL="My MacBook" python server.py
 ```
 
-Open the [live dashboard](http://127.0.0.1:8765/) or [outage replay](http://127.0.0.1:8765/?source=demo#replay). The collector continues when the tab closes. Stop the process with Ctrl+C.
+The label is optional. Use a different nickname for each installation. Open the [live dashboard](http://127.0.0.1:8765/) or [outage replay](http://127.0.0.1:8765/?source=demo#replay). The collector continues when the tab closes. Stop the process with Ctrl+C.
 
 ## Deploy the interactive replay
 

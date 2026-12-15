@@ -23,6 +23,7 @@ def fixture():
 def build(dest):
     dest.mkdir(parents=True, exist_ok=True)
     html = (ROOT / "index.html").read_text()
+    html = html.replace('data-build="local"', 'data-build="demo"')
     html = html.replace("<!-- replay-data -->", '<script src="trace.js"></script>')
     (dest / "index.html").write_text(html)
     for asset in ("styles.css", "dashboard.js"):
