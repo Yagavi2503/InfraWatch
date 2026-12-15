@@ -54,29 +54,41 @@ def create_app(path=None, *, collect_live=True):
     api = FastAPI(title="InfraWatch", version="2.0.0", lifespan=lifespan)
     api.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
 
-    def read(source, minutes):
+    def read(source, minutes, elapsed):
         app_state = api.state
         end = app_state.end if source == "demo" else int(time.time())
+        if source == "demo" and elapsed < 900:
+            end -= 900 - elapsed
+            # Rebuild the prefix so future peaks and resolutions never leak into replay.
+            with tempfile.TemporaryDirectory() as tmp:
+                replay = telemetry.Store(Path(tmp) / "prefix.sqlite")
+                replay.ingest(row for row in demo_rows(app_state.end) if row[0] <= end)
+                points, events = replay.window(end, minutes * 60)
+                return end, points, events
         store = app_state.demo if source == "demo" else app_state.live
         points, events = store.window(end, minutes * 60)
         return end, points, events
 
     @api.get("/api/window")
     def window(source: Literal["live", "demo"] = "live",
-               metric: Literal["cpu", "memory", "disk", "network"] = "cpu",
+               metric: Literal["cpu", "memory", "disk", "network"] | None = None,
+               elapsed: int = Query(900, ge=0, le=900),
                minutes: int = Query(15, ge=1, le=1440)):
-        end, rows, events = read(source, minutes)
+        end, rows, events = read(source, minutes, elapsed)
         return dict(source=source, end=end, count=len(rows), metric=metric,
                     last=rows[-1]["ts"] if rows else None,
                     stale=not rows or end - rows[-1]["ts"] > telemetry.MAX_GAP,
                     trigger=telemetry.TRIGGER, recover=telemetry.RECOVER,
-                    summary=summarize(rows), points=timeline(rows, metric, minutes * 60),
+                    summary=summarize(rows), start=end - minutes * 60,
+                    series={key: timeline(rows, key, minutes * 60)
+                            for key in ([metric] if metric else telemetry.METRICS)},
                     incidents=events)
 
     @api.get("/api/export.csv")
     def export(source: Literal["live", "demo"] = "live",
+               elapsed: int = Query(900, ge=0, le=900),
                minutes: int = Query(15, ge=1, le=1440)):
-        end, rows, _ = read(source, minutes)
+        end, rows, _ = read(source, minutes, elapsed)
 
         def stream():
             buffer = io.StringIO()

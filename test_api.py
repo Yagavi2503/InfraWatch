@@ -43,3 +43,21 @@ class ApiTests(unittest.TestCase):
         result = timeline(rows, "cpu", 86400)
         self.assertIn((12, 100), result)
         self.assertIn(None, result)
+
+    def test_replay_never_leaks_future_state(self):
+        def replay(second):
+            return self.client.get(f"/api/window?source=demo&elapsed={second}").json()
+
+        self.assertEqual(replay(228)["incidents"], [])
+        incident, = replay(231)["incidents"]
+        self.assertIsNone(incident["ended"])
+        self.assertEqual(replay(330)["incidents"][0]["state"], "resolved")
+        self.assertEqual(len(replay(825)["incidents"]), 1)
+        self.assertEqual(len(replay(828)["incidents"]), 2)
+        self.assertEqual(replay(0)["count"], 1)
+
+    def test_assets_and_series(self):
+        for asset in ("/", "/styles.css", "/dashboard.js"):
+            self.assertEqual(self.client.get(asset).status_code, 200)
+        response = self.client.get("/api/window?source=demo&metric=disk").json()
+        self.assertEqual(list(response["series"]), ["disk"])
