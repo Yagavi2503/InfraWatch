@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>InfraWatch</title>
+<style>
+*{box-sizing:border-box}body{--accent:#007468;margin:0;background:#f3f5f7;color:#19283c;font:16px/1.55 system-ui}
+main{width:min(1060px,92%);margin:36px auto}header,section,.card{border-radius:18px;padding:clamp(16px,3vw,32px);margin-bottom:18px;background:white;border:1px solid #dce2e8}
+header{background:#132235;color:white;border-top:5px solid var(--accent)}h1{font-size:clamp(30px,6vw,54px);letter-spacing:-.05em;margin:4px 0}h2{font-size:20px;margin:0 0 12px}small{text-transform:uppercase;letter-spacing:.12em;font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(208px,100%),1fr));gap:14px}strong{display:block;font-size:32px;letter-spacing:-1px}button,input,select,textarea{font:inherit;border:1px solid #c3ccd6;border-radius:9px;padding:9px 13px;max-width:100%;margin:4px 0}
+button{background:var(--accent);border-color:transparent;color:white;cursor:pointer;font-weight:600}button:hover{filter:brightness(.87)}textarea{width:100%;font:14px/1.6 monospace}.row{padding:12px 0;border-bottom:1px solid #dde3ea;overflow-wrap:anywhere}.warn{color:#ad341d;font-weight:bold}svg{width:100%;background:linear-gradient(#fff,#eef2f5)}#status{font-weight:600}label{display:inline-block;margin-right:10px}p{overflow-wrap:anywhere}
+</style>
+<main><header><small>Host telemetry · Local session</small><h1>InfraWatch</h1></header>
+
+<div id="cards" class="grid"></div>
+<section><h2>Last 60 samples</h2>
+<label>Chart <select id="metric"></select></label>
+<label>Usage alert <select id="limit"><option>70</option><option selected>85</option><option>95</option></select> %</label>
+<button id="pause">Pause</button>
+<p id="status" role="status">Connecting…</p>
+<svg viewBox="0 0 600 135" aria-label="Metric history"><polyline id="line" fill="none" stroke="#007468" stroke-width="3"/></svg>
+<div id="range"></div></section>
+</main>
+<script>
+'use strict'
+const $ = id => document.getElementById(id)
+
+const historyRows = [], keys = ['cpu','memory','disk','network']
+let paused = false
+for(const key of keys) $('metric').add(new Option(key.toUpperCase(),key))
+function draw(){
+  const current = historyRows.at(-1)
+  if(!current) return
+  const alerts = keys.slice(0,3).filter(k=>current[k]>=Number($('limit').value))
+  $('cards').innerHTML = keys.map(k=>`<div class="card"><small>${k}</small><strong class="${alerts.includes(k)?'warn':''}">${current[k]}${k==='network'?' KiB/s':'%'}</strong></div>`).join('')
+  const k = $('metric').value, values = historyRows.map(r=>r[k])
+  const max = k==='network'?Math.max(1,...values):100
+  $('line').setAttribute('points',values.map((v,i)=>[i*10,132-129*v/max].join(',')).join(' '))
+  $('range').textContent = 'Scale 0 – '+max+(k==='network'?' KiB/s':'%')+' · '+values.length+' samples'
+  $('status').textContent = (paused?'Paused · ':'')+(alerts.length?'High usage · '+alerts.join(', '):'Below usage limits')+' · '+current.time
+}
+async function tick(){
+  try{
+    if(!paused){
+      const response=await fetch('/metrics',{signal:AbortSignal.timeout(4000)})
+      if(!response.ok) throw Error()
+      const data=await response.json()
+      if(!paused){
+        historyRows.push({...data,time:new Date().toLocaleTimeString()})
+        if(historyRows.length>60) historyRows.shift()
+        draw()
+      }
+    }
+  }catch{$('status').textContent='Disconnected · retrying'}
+  setTimeout(tick, 2000)
+}
+$('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'Resume':'Pause';draw()}
+$('limit').onchange=$('metric').onchange=draw
+tick()
+
+</script></html>
