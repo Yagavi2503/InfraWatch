@@ -1,5 +1,6 @@
 """Create a portable outage replay. No live readings are included."""
 import json
+from zipfile import ZipFile, ZIP_DEFLATED
 import sys
 import tempfile
 from pathlib import Path
@@ -22,6 +23,10 @@ def fixture():
 
 def build(dest):
     dest.mkdir(parents=True, exist_ok=True)
+    with ZipFile(dest / "InfraWatch.zip", "w", ZIP_DEFLATED) as bundle:
+        for name in ("start.sh", "requirements.txt", "server.py", "analytics.py",
+                     "telemetry.py", "dashboard.js", "styles.css", "index.html", "README.md"):
+            bundle.write(ROOT / name, "InfraWatch/" + name)
     html = (ROOT / "index.html").read_text()
     html = html.replace('data-build="local"', 'data-build="demo"')
     html = html.replace("<!-- replay-data -->", '<script src="trace.js"></script>')
