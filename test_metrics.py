@@ -1,5 +1,5 @@
 import unittest
-from server import sample
+from telemetry import sample
 
 
 class Metrics(unittest.TestCase):

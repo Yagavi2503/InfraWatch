@@ -1,40 +1,119 @@
-"""Loopback-only host metrics dashboard."""
-import json
+"""InfraWatch local API. Run one worker per database."""
+import asyncio
+import csv
+import io
+import logging
+import os
+import tempfile
 import time
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
-import psutil
+from typing import Literal
+
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import FileResponse, StreamingResponse
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+import telemetry
+from analytics import demo_rows, summarize, timeline
+
+ROOT = Path(__file__).resolve().parent
+STATIC = {"index.html", "dashboard.js", "styles.css"}
+LOG = logging.getLogger("infra.watch")
 
 
-def sample():
-    def network():
-        n = psutil.net_io_counters()
-        return n.bytes_recv + n.bytes_sent if n else 0
-
-    start, before = time.monotonic(), network()
-    cpu = psutil.cpu_percent(interval=0.25)
-    rate = max(0, network() - before) / (time.monotonic() - start)
-    return dict(cpu=cpu, memory=psutil.virtual_memory().percent,
-                disk=psutil.disk_usage('/').percent, network=round(rate / 1024, 1))
-
-
-class Dashboard(BaseHTTPRequestHandler):
-    def do_GET(self):
-        if self.path == '/metrics':
-            data, mime = json.dumps(sample()).encode(), 'application/json'
-        elif self.path == '/':
-            data = Path(__file__).with_name('index.html').read_bytes()
-            mime = 'text/html; charset=utf-8'
-        else:
-            return self.send_error(404)
-        self.send_response(200)
-        self.send_header('Content-Type', mime)
-        self.send_header('Cache-Control', 'no-store')
-        self.send_header('Content-Length', str(len(data)))
-        self.end_headers()
-        self.wfile.write(data)
+async def collect(store):
+    while True:
+        start = time.monotonic()
+        try:
+            reading = await asyncio.to_thread(telemetry.sample)
+            await asyncio.to_thread(store.write, int(time.time()), reading)
+        except Exception:
+            LOG.exception("Collection failed. Retrying on the next sampling interval.")
+        await asyncio.sleep(max(0.1, telemetry.INTERVAL - (time.monotonic() - start)))
 
 
-if __name__ == '__main__':
-    with ThreadingHTTPServer(('127.0.0.1', 8765), Dashboard) as server:
-        server.serve_forever()
+def create_app(path=None, *, collect_live=True):
+    @asynccontextmanager
+    async def lifespan(app):
+        location = path or os.getenv("INFRAWATCH_DB") or Path.home() / ".infrawatch/live.sqlite"
+        app.state.live = telemetry.Store(location)
+        with tempfile.TemporaryDirectory() as tmp:
+            app.state.demo = telemetry.Store(Path(tmp) / "demo.sqlite")
+            app.state.end = int(time.time())
+            app.state.demo.ingest(demo_rows(app.state.end))
+            task = asyncio.create_task(collect(app.state.live)) if collect_live else None
+            try:
+                yield
+            finally:
+                if task:
+                    task.cancel()
+                    with suppress(asyncio.CancelledError):
+                        await task
+
+    api = FastAPI(title="InfraWatch", version="2.0.0", lifespan=lifespan)
+    api.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
+
+    def read(source, minutes):
+        app_state = api.state
+        end = app_state.end if source == "demo" else int(time.time())
+        store = app_state.demo if source == "demo" else app_state.live
+        points, events = store.window(end, minutes * 60)
+        return end, points, events
+
+    @api.get("/api/window")
+    def window(source: Literal["live", "demo"] = "live",
+               metric: Literal["cpu", "memory", "disk", "network"] = "cpu",
+               minutes: int = Query(15, ge=1, le=1440)):
+        end, rows, events = read(source, minutes)
+        return dict(source=source, end=end, count=len(rows), metric=metric,
+                    last=rows[-1]["ts"] if rows else None,
+                    stale=not rows or end - rows[-1]["ts"] > telemetry.MAX_GAP,
+                    trigger=telemetry.TRIGGER, recover=telemetry.RECOVER,
+                    summary=summarize(rows), points=timeline(rows, metric, minutes * 60),
+                    incidents=events)
+
+    @api.get("/api/export.csv")
+    def export(source: Literal["live", "demo"] = "live",
+               minutes: int = Query(15, ge=1, le=1440)):
+        end, rows, _ = read(source, minutes)
+
+        def stream():
+            buffer = io.StringIO()
+            writer = csv.DictWriter(buffer, fieldnames=["ts", *telemetry.METRICS])
+            writer.writeheader()
+            for i, row in enumerate(rows, 1):
+                writer.writerow(row)
+                if i % 500 == 0:
+                    yield buffer.getvalue()
+                    buffer.seek(0)
+                    buffer.truncate()
+            yield buffer.getvalue()
+
+        filename = f"infrawatch-{source}-{end}.csv"
+        return StreamingResponse(stream(), media_type="text/csv",
+                                 headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+    @api.get("/metrics")
+    def latest():
+        """Compatibility endpoint for the original dashboard."""
+        rows, _ = api.state.live.window(int(time.time()), telemetry.MAX_GAP)
+        if not rows:
+            raise HTTPException(503, "Waiting for a fresh reading")
+        return {k: rows[-1][k] for k in telemetry.METRICS}
+
+    @api.get("/", include_in_schema=False)
+    @api.get("/{asset}", include_in_schema=False)
+    def dashboard(asset: str = "index.html"):
+        if asset not in STATIC:
+            raise HTTPException(404)
+        return FileResponse(ROOT / asset, headers={"Cache-Control": "no-store"})
+
+    return api
+
+
+app = create_app()
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="127.0.0.1", port=8765)

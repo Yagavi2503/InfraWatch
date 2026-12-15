@@ -1,0 +1,45 @@
+import csv
+import tempfile
+import unittest
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from analytics import summarize, timeline
+from server import create_app
+
+
+class ApiTests(unittest.TestCase):
+    def setUp(self):
+        tmp = self.enterContext(tempfile.TemporaryDirectory())
+        app = create_app(Path(tmp) / "live.sqlite", collect_live=False)
+        self.client = self.enterContext(TestClient(app))
+
+    def test_demo_isolated_from_live(self):
+        data = self.client.get("/api/window?source=demo").json()
+        self.assertEqual(data["count"], 301)
+        self.assertEqual([(i["metric"], i["state"]) for i in data["incidents"]],
+                         [("cpu", "open"), ("memory", "resolved")])
+        self.assertEqual(data["summary"]["cpu"]["peak"], 99)
+        self.assertTrue(self.client.get("/api/window").json()["stale"])
+        self.assertEqual(self.client.get("/metrics").status_code, 503)
+
+    def test_raw_export(self):
+        response = self.client.get("/api/export.csv?source=demo&minutes=1")
+        rows = list(csv.DictReader(response.text.splitlines()))
+        self.assertEqual(len(rows), 21)
+        self.assertEqual(int(rows[-1]["ts"]) - int(rows[0]["ts"]), 60)
+
+    def test_validation(self):
+        for query in ("minutes=0", "minutes=1441", "source=other", "metric=invalid"):
+            self.assertEqual(self.client.get("/api/window?" + query).status_code, 422)
+        self.assertEqual(self.client.get("/server.py").status_code, 404)
+
+    def test_full_resolution_percentile_and_spike(self):
+        rows = [dict(ts=i, cpu=i, memory=0, disk=0, network=0) for i in range(100)]
+        self.assertEqual(summarize(rows)["cpu"]["p95"], 94)
+        rows[12]["cpu"] = 100
+        rows[-1]["ts"] = 200
+        result = timeline(rows, "cpu", 86400)
+        self.assertIn((12, 100), result)
+        self.assertIn(None, result)
