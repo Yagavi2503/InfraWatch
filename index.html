@@ -2,69 +2,67 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>InfraWatch · Host overview</title>
-  <link rel="stylesheet" href="/styles.css">
-  <script defer src="/dashboard.js"></script>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#080d1b">
+  <title>InfraWatch · Home</title>
+  <link rel="stylesheet" href="styles.css">
+  <!-- replay-data -->
+  <script defer src="dashboard.js"></script>
 </head>
 <body>
-  <header><nav aria-label="Workspace">
-    <b class="brand"><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="9" fill="#76e2bd"/>
-      <path d="M4 17h6l4-10 5 18 4-11h5" fill="none" stroke="#122b32" stroke-width="3"/>
-    </svg>InfraWatch</b>
-    <span class="nav-label">Host overview</span>
-    <a href="/docs">API docs ↗</a>
-  </nav></header>
-  <main>
-    <div class="bar">
-      <div><small id="scope">LOCAL HOST</small><h1>Resource health</h1></div>
-      <div class="controls">
-        <select id="source" aria-label="Data source">
-          <option value="live">Live host</option><option value="demo">Demo outage</option>
-        </select>
-        <select id="minutes" aria-label="Time window">
-          <option value="5">5 minutes</option><option value="15" selected>15 minutes</option>
-          <option value="60">1 hour</option><option value="360">6 hours</option>
-          <option value="1440">24 hours</option>
-        </select>
-        <button id="pause">Pause</button><a id="download" class="primary" download>↓ CSV</a>
+<header>
+  <div class="top wrap">
+    <a class="brand" href="#home" aria-label="InfraWatch home">
+      <svg viewBox="0 0 38 38" width="36" height="36" aria-hidden="true"><rect width="38" height="38" rx="11" fill="#66e5ff"/><path d="M5 20h7l4-11 6 20 4-12 3 3h4" fill="none" stroke="#091324" stroke-linejoin="round" stroke-width="3"/></svg>
+      InfraWatch
+    </a>
+    <nav aria-label="Main"><a href="#home">Home</a><a href="#incidents">Incidents</a><a href="#replay">Replay</a></nav>
+    <div class="mode"><i></i><span id="mode"></span><select aria-label="Source" id="source" hidden><option value="live">Live host</option><option value="demo">Demo data</option></select></div>
+  </div>
+</header>
+<main class="wrap" id="main" tabindex="-1">
+  <section id="home">
+    <div class="hero">
+      <svg id="wave" viewBox="0 0 780 340" aria-hidden="true" preserveAspectRatio="none"></svg>
+      <div class="intro">
+        <small>System diagnostics</small>
+        <h1>What’s slowing<br>you <em>down?</em></h1>
+        <p>Pick the symptom you’ve noticed. Follow the readings to see what changed.</p>
       </div>
     </div>
-    <p id="status" role="status">Connecting to the collector…</p>
-    <section id="simulation" hidden>
-      <button id="play">Play 15×</button>
-      <label for="elapsed">Outage replay</label>
-      <input type="range" min="0" max="900" step="3" value="900" id="elapsed">
-      <output for="elapsed" id="position">15:00 / 15:00</output>
-    </section>
-    <section id="cards" aria-label="Choose a metric"></section>
-    <div class="layout">
-      <article>
-        <div class="bar">
-          <h2 id="title">CPU usage</h2>
-          <span id="sampleCount"></span>
-        </div>
-        <div id="stats"></div>
-        <svg id="chart" viewBox="0 0 760 288" role="img" aria-label="Resource usage over time"></svg>
-        <div id="replay" hidden>
-          <label for="cursor">Inspect a sample</label>
-          <input type="range" id="cursor" min="0" max="0" value="0">
-          <output id="reading" for="cursor"></output>
-        </div>
-      </article>
-      <aside>
-        <div class="bar"><h2>Incidents</h2><span id="open"></span></div>
-        <p>Choose an incident to inspect its metric.</p>
-        <div id="events"></div>
-      </aside>
+    <h2 class="section-title">Explore tools</h2>
+    <div class="grid" id="tools"></div>
+  </section>
+  <section id="detail" hidden>
+    <a href="#home" class="back">← All tools</a>
+    <div class="heading"><div><small id="context"></small><h1 id="title"></h1></div>
+      <div class="actions">
+        <select id="minutes" aria-label="Time window"><option value="5">5 minutes</option><option value="15" selected>15 minutes</option></select>
+        <button id="pause">Pause</button>
+        <a id="download" download>Export CSV ↓</a>
+      </div>
     </div>
-    <details><summary>How are incidents detected?</summary>
-      <p>Three consecutive readings at or above 85% open an incident. Two below 75% resolve it.
-      A gap over 12 seconds interrupts tracking. Network traffic is shown for context only.
-      Times use your browser’s time zone. P95 is the 95th percentile of the raw readings.</p>
-    </details>
-    <footer>InfraWatch &nbsp; / &nbsp; Single host &nbsp; · &nbsp; 3 s cadence &nbsp; · &nbsp; 24 h rolling history</footer>
-  </main>
+    <p id="question"></p>
+    <div id="simulation" hidden>
+      <label>Replay metric <select id="metric"></select></label>
+      <button id="play">Play 15×</button>
+      <input aria-label="Replay time" type="range" id="elapsed" min="0" max="900" step="3" value="900">
+      <output id="position" for="elapsed">15:00 / 15:00</output>
+      <button id="reset">Jump to end</button>
+    </div>
+    <div id="status" role="status"></div>
+    <article id="graph">
+      <div id="numbers"></div>
+      <div class="row"><h2 id="chartTitle"></h2><span id="legend"></span></div>
+      <svg id="chart" role="img"></svg>
+      <div id="inspect"><label for="cursor">Inspect reading</label><input type="range" id="cursor" min="0" max="0" value="0"><output id="reading" for="cursor"></output><button id="latest">Latest</button></div>
+    </article>
+    <div id="analysis"><article><small>What to look for</small><p id="meaning"></p></article>
+      <article><small>Try this next</small><p id="action"></p></article></div>
+    <article id="eventPanel"><div class="row"><h2 id="eventTitle"></h2><span id="count"></span></div><div id="events"></div></article>
+    <details><summary>How to read these numbers</summary><p id="help"></p></details>
+  </section>
+</main>
+<footer class="wrap"><span id="note"></span><a href="https://github.com/Yagavi2503/InfraWatch">View on GitHub ↗</a></footer>
 </body>
 </html>
