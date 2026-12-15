@@ -21,6 +21,12 @@ python server.py
 
 Open the [live dashboard](http://127.0.0.1:8765/) or [outage replay](http://127.0.0.1:8765/?source=demo). The collector continues when the tab closes. Stop the process with Ctrl+C.
 
+## Deploy the interactive replay
+
+After installing the dependencies above, run `python build_demo.py`. Open `dist/index.html` or upload the contents of dist to static hosting. Keep index.html, styles.css and dashboard.js together. This build bundles 301 synthetic samples and their incident history. It runs entirely in the browser without exposing host readings. Use **Play 15×**, **Jump to end** or the timeline slider. Exported timestamps use a synthetic clock starting at noon UTC.
+
+The live collector still requires the local Python server. Keep that endpoint private.
+
 ## Replay guide
 
 Choose **Demo outage**, leave the window at 15 minutes and press **Play 15×**. A full pass takes about one minute. Drag the upper slider to jump directly to a moment. Use the lower slider to inspect the plotted readings, or select an incident to pin the chart near its start.
